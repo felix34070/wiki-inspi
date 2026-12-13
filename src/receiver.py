@@ -556,7 +556,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.do_GET()
         if self.path == "/tableaux":  # names for the extension's "… dans un tableau" menus
             if self._gate():
-                self._send(200, {"ok": True, "tableaux": TB.all_names(Path(self.cfg["_vault_real"]))})
+                vault = Path(self.cfg["_vault_real"])
+                self._send(200, {"ok": True, "tableaux": TB.all_names(vault), "actif": TB.get_actif(vault)})
             return
         if self.path != "/capture":
             return self._refuse(404, "not-found")

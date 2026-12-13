@@ -8,6 +8,7 @@
   inspi map [--no-open]     rebuild the gallery (wall, families, filters) and open it
   inspi serve               run the gallery server on 127.0.0.1 (launchd does this for you)
   inspi import refs.json --projet acme   queue a JSON list of web references in Inbox/ for classification
+  inspi tableau-actif acme               file the Cosmos shortcut's captures into tableau "acme"
 
 Vault: from ~/.config/wiki-inspi/config.json (override: INSPI_VAULT). Library notes only.
 """
@@ -74,7 +75,18 @@ def main(argv=None):
     im.add_argument("--projet", default="", help="project name kept on each classified note")
     im.add_argument("--dry-run", action="store_true")
     im.add_argument("--vault", default=os.environ.get("INSPI_VAULT", str(L.VAULT)))
+    ta = sub.add_parser("tableau-actif", help="set the tableau the Cosmos shortcut files into (empty: show it)")
+    ta.add_argument("nom", nargs="?", default=None, help='tableau name; "-" clears it')
+    ta.add_argument("--vault", default=os.environ.get("INSPI_VAULT", str(L.VAULT)))
     a = ap.parse_args(argv)
+
+    if a.cmd == "tableau-actif":
+        import inspi_tableaux as TB
+
+        v = Path(a.vault)
+        rec = TB.get_actif(v) if a.nom is None else TB.set_actif(v, "" if a.nom == "-" else a.nom)
+        print(json.dumps(rec, ensure_ascii=False))
+        return 0
 
     if a.cmd == "import":
         import inspi_import

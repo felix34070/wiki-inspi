@@ -43,6 +43,9 @@ async function refreshTabs(force = false) {
       const r = await fetch(`http://127.0.0.1:${port}/tableaux`, { method: "POST", headers: { Authorization: "Bearer " + token } });
       const js = await r.json();
       if (r.ok && js.ok && Array.isArray(js.tableaux)) tabs = js.tableaux.map(String);
+      if (r.ok && js.ok && js.actif && typeof js.actif === "object") {
+        await chrome.storage.local.set({ actif: String(js.actif.nom || ""), actifAt: Number(js.actif.depuis) || 0 });
+      }
     }
   } catch (e) { /* receiver down: keep the last known list */ }
   if (JSON.stringify(tabs) !== JSON.stringify(menuTabs)) { await chrome.storage.local.set({ tabs }); buildMenus(tabs); }
@@ -66,7 +69,7 @@ async function chooseTab(itemId, tab) {
   }
   if (!menuTabs.length) menuTabs = (await chrome.storage.local.get(["tabs"])).tabs || []; // worker was asleep
   const name = menuTabs[Number(key)];
-  if (name) chrome.storage.local.set({ lastTab: name }); // the Cosmos shortcut reuses it
+  if (name) chrome.storage.local.set({ lastTab: name, lastTabAt: Date.now() }); // the Cosmos shortcut reuses it
   return name ? [name] : null;
 }
 
@@ -333,9 +336,11 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
-  if (command === "save-cosmos") { // open Cosmos image -> last tableau chosen in a menu
+  if (command === "save-cosmos") { // open Cosmos image -> the newer of: last menu choice, active tableau (inspi tableau-actif)
     const t = tab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
-    const last = (await chrome.storage.local.get(["lastTab"])).lastTab;
+    await refreshTabs(true);
+    const c = await chrome.storage.local.get(["lastTab", "lastTabAt", "actif", "actifAt"]);
+    const last = c.actif && (c.actifAt || 0) >= (c.lastTabAt || 0) ? c.actif : c.lastTab;
     if (t) handleCosmos({}, t, last ? [last] : []);
     return;
   }

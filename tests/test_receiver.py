@@ -444,6 +444,15 @@ class TestTableaux(Base):
         st, js2, _ = self.req(path="/tableaux", body=b"")
         self.assertEqual((st, js2["tableaux"]), (200, ["Typo", "Sites web é"]))
 
+    def test_tableaux_list_carries_active_tableau(self):
+        import inspi_tableaux as TB
+        st, js, _ = self.req(path="/tableaux", body=b"")
+        self.assertEqual((st, js["actif"]["nom"]), (200, ""))
+        TB.set_actif(self.vault, "annahita")
+        st, js, _ = self.req(path="/tableaux", body=b"")
+        self.assertEqual(js["actif"]["nom"], "annahita")
+        self.assertIn("annahita", js["tableaux"])
+
     def test_duplicate_adds_tableau_to_existing_note(self):
         img = make_png((1, 2, 3))
         _, js, _ = self.capture({"tableaux": json.dumps(["Typo"])}, image=img)

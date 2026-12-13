@@ -60,3 +60,18 @@ def test_enricher_keeps_tableaux_list():
 
     lines = enrich._passthrough_lines({"tableaux": ["Typo", "Logo é"], "projet": "p"})
     assert 'tableaux: ["Typo", "Logo é"]' in lines and "projet: p" in lines
+
+
+def test_active_tableau_set_get_clear(vault):
+    assert TB.get_actif(vault) == {"nom": "", "depuis": 0}
+    rec = TB.set_actif(vault, ' annahita-"zielonka" ')
+    assert rec["nom"] == "annahita-zielonka" and rec["depuis"] > 0
+    assert TB.get_actif(vault) == rec
+    assert "annahita-zielonka" in TB.all_names(vault)
+    assert TB.set_actif(vault, "")["nom"] == "" and TB.get_actif(vault)["nom"] == ""
+
+
+def test_active_tableau_unreadable_file(vault):
+    (vault / ".wiki-inspi").mkdir(exist_ok=True)
+    (vault / ".wiki-inspi" / "tableau-actif.json").write_text("{oops", encoding="utf-8")
+    assert TB.get_actif(vault) == {"nom": "", "depuis": 0}

@@ -112,3 +112,32 @@ def of_note(fm: dict) -> list[str]:
     if pj and pj.casefold() not in {n.casefold() for n in names}:
         names.append(pj)
     return names
+
+
+# The active tableau: set by `inspi tableau-actif <name>` at the start of a veille, so the
+# extension's Cosmos shortcut (Alt+Shift+C) files into it rather than into an old menu choice.
+def _actif_path(vault: Path) -> Path:
+    return vault / ".wiki-inspi" / "tableau-actif.json"
+
+
+def set_actif(vault: Path, name: str) -> dict:
+    """Set (or clear, with an empty name) the active tableau. Returns {"nom", "depuis"}."""
+    import time
+
+    nom = clean_name(name)
+    rec = {"nom": nom, "depuis": int(time.time() * 1000)}
+    p = _actif_path(vault)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    _write_atomic(p, json.dumps(rec, ensure_ascii=False))
+    if nom:
+        remember(vault, [nom])
+    return rec
+
+
+def get_actif(vault: Path) -> dict:
+    """{"nom": str, "depuis": epoch ms}; nom is "" when none is set or the file is unreadable."""
+    try:
+        rec = json.loads(_actif_path(vault).read_text(encoding="utf-8"))
+        return {"nom": clean_name(rec.get("nom", "")), "depuis": int(rec.get("depuis") or 0)}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {"nom": "", "depuis": 0}

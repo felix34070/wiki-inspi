@@ -169,6 +169,15 @@ body:has(#side.open) #bar{left:calc((100% - min(clamp(400px,42vw,760px),100%)) /
 .chip.tab{color:var(--ink)}
 .chip.tab:not(.on){color:#c7c7cc}
 .chip.newtab{color:var(--mute);border:1px dashed var(--line)}
+/* projets et sections : 2e ligne */
+#secs{display:none;gap:4px;overflow-x:auto;padding:0 28px 14px;scrollbar-width:none;align-items:center}
+#secs::-webkit-scrollbar{display:none}
+#secs.open{display:flex}
+#secs .lead{color:var(--ink);font-size:12px;white-space:nowrap;padding:0 8px 0 10px;opacity:.85}
+.chip.tab.empty:not(.on){opacity:.45}
+.chip.loose:not(.on){color:#ffd60a}
+.chip.more{margin-left:auto;border:1px solid var(--line)}
+@media (max-width:700px){#secs{padding-left:14px;padding-right:14px}}
 #tmenu{position:fixed;z-index:40;width:260px;max-height:60vh;overflow:auto;background:rgba(28,28,30,.92);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 16px 50px rgba(0,0,0,.55);display:none}
 #tmenu.open{display:block}
 #tmenu .h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:6px 8px 4px}
@@ -213,6 +222,7 @@ body:has(#side.open) #bar{left:calc((100% - min(clamp(400px,42vw,760px),100%)) /
 </header>
 <section id="filters"></section>
 <nav id="fams"></nav>
+<nav id="secs"></nav>
 <div id="simbar"><span id="simtxt"></span><button id="simall">Tout sélectionner</button><button id="simback">Retour au mur</button></div>
 <main id="wall"></main>
 <div id="graph"><canvas id="cv"></canvas><div id="hint">Glisser pour se déplacer, molette pour zoomer, clic : la fiche, Maj + clic : ajouter au moodboard.</div></div>
@@ -235,6 +245,8 @@ const EN_EXACT = {
   "Ajouter": "Add", "Vider la sélection": "Clear selection", "Tout sélectionner": "Select all", "Retour au mur": "Back to the wall",
   "Annuler": "Undo", "Supprimer": "Delete", "Ouvrir dans Obsidian": "Open in Obsidian", "Retirer du moodboard": "Remove from moodboard",
   "Ajouter au moodboard": "Add to moodboard", "Effacer les filtres": "Clear filters", "Toutes": "All", "Doublons": "Duplicates",
+  "Tout": "All", "non rangées": "not sorted", "Plus": "More", "Dans le projet, sans section : à ranger.": "In the project but in no section: to sort.",
+  "Familles auto, doublons, recherches enregistrées": "Auto families, duplicates, saved searches",
   "doublons": "duplicates", "pas encore classées": "not classified yet", "Garder la verte, supprimer les autres": "Keep the green one, delete the others",
   "Remise en place": "Restored", "Création…": "Creating…", "Aucune image.": "No image.", "à garder": "keep", "Échec de l'annulation": "Undo failed",
   "Type": "Type", "Technique": "Technique", "Ce que ça montre": "What it shows", "Couleur": "Color", "Température": "Temperature",
@@ -300,8 +312,66 @@ if (LANG !== "fr") {
 const D = window.INSPI, items = D.items, famById = {};
 const hue = i => `hsl(${(i * 137.508) % 360} 55% 62%)`;
 D.families.forEach((f, k) => { f.color = hue(k); famById[f.id] = f; });
-let fam = null, tab = null, dev = null, query = "", mode = "wall";
+let fam = null, dev = null, query = "", mode = "wall";
 let TABS = (D.tableaux || []).slice();
+/* Tableaux en 2 niveaux : « projet-section ». Un tableau est une section du tableau racine dont le nom,
+   suivi d'un tiret, commence le sien (annahita-zielonka-planche → projet annahita-zielonka, section planche). */
+const LOOSE = Symbol("non-rangees");  // section spéciale : dans le projet, dans aucune de ses sections
+let proj = null, sec = null, moreOpen = false;
+const lc = s => String(s).toLowerCase();
+let rootMemo = new Map(), rootMemoN = -1;
+function rootOf(t) {
+  if (rootMemoN !== TABS.length) { rootMemo = new Map(); rootMemoN = TABS.length; }
+  if (rootMemo.has(t)) return rootMemo.get(t);
+  const r = rootCalc(t); rootMemo.set(t, r); return r;
+}
+function rootCalc(t) {
+  const l = lc(t);
+  let best = null;
+  for (const r of TABS) { const k = lc(r); if (k !== l && l.startsWith(k + "-") && (best === null || k.length < lc(best).length)) best = r; }
+  return best === null ? t : best;
+}
+function sectionsOf(p) {
+  const k = lc(p) + "-";
+  return TABS.filter(t => lc(t).startsWith(k) && rootOf(t) === p);
+}
+const inProj = (it, p) => (it.tb || []).some(t => rootOf(t) === p);
+const inTab = (it, t) => (it.tb || []).some(x => lc(x) === lc(t));
+function inSel(it) {
+  if (proj === null) return true;
+  if (!inProj(it, proj)) return false;
+  if (sec === null) return true;
+  if (sec === LOOSE) return !(it.tb || []).some(t => rootOf(t) === proj && lc(t) !== lc(proj));
+  return inTab(it, sec);
+}
+function syncHash() {  // écrit le projet / la section dans l'adresse : le bouton Retour revient en arrière
+  const h = proj === null ? "" : "tableau=" + encodeURIComponent(proj) + (sec === null ? "" : "&section=" + (sec === LOOSE ? "non-rangees" : encodeURIComponent(sec.slice(proj.length + 1))));
+  if (location.hash.replace(/^#/, "") !== h) history.pushState(null, "", h ? "#" + h : location.pathname + location.search);
+}
+function pickTab(p, s) {
+  proj = p; sec = p === null ? null : s; fam = null; dupMode = false; moreOpen = false;
+  syncHash();
+  if (mode !== "wall") setMode("wall"); else render();
+}
+const navBottom = () => Math.max($("fams").getBoundingClientRect().bottom, $("secs").getBoundingClientRect().bottom);
+let lastTop = -1;
+function fitTop() {  // la 2e ligne change la hauteur de l'en-tête : recaler le graphe et la taxonomie
+  const top = navBottom(); if (top === lastTop) return; lastTop = top;
+  if (mode === "graph") { $("graph").style.top = top + "px"; resize(); requestDraw(); }
+  else if (mode === "taxo" && window.Taxo) Taxo.show(top);
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, "")), t = h.get("tableau");
+  proj = null; sec = null;
+  if (!t) return;
+  const p = TABS.find(x => lc(x) === lc(t)); if (!p) return;
+  proj = rootOf(p);
+  if (proj !== p) { sec = p; return; }
+  const s = h.get("section");
+  if (s === "non-rangees") sec = LOOSE;
+  else if (s) sec = sectionsOf(proj).find(x => lc(x) === lc(proj + "-" + s)) || null;
+}
+addEventListener("popstate", () => { readHash(); render(); });
 const FACETS = [["ty", "Type"], ["te", "Technique"], ["su", "Ce que ça montre"], ["co", "Couleur"], ["tp", "Température"]];
 const SW = { "Noir": "#111", "Blanc & crème": "#f3eee2", "Gris": "#8a8a8a", "Brun": "#6d4c41", "Beige": "#d9c7a3", "Rouge": "#d32f2f", "Orange": "#f57c00", "Jaune": "#fdd835", "Vert": "#388e3c", "Bleu": "#1e66d0", "Violet": "#7b3fa0", "Rose": "#ec6fa0" };
 const sel = Object.fromEntries(FACETS.map(([k]) => [k, new Set()]));
@@ -362,7 +432,7 @@ const $ = id => document.getElementById(id);
 function matches(it) {
   if (gone.has(it.i)) return false;
   if (fam !== null && it.f !== fam) return false;
-  if (tab !== null && !(it.tb || []).some(t => t.toLowerCase() === tab.toLowerCase())) return false;
+  if (!inSel(it)) return false;
   if (dev !== null && !(it.v || []).includes(dev)) return false;
   if (!facetOk(it)) return false;
   if (pickColor && !F_.colorOk(it, pickColor, tol)) return false;
@@ -424,25 +494,40 @@ function applySaved(s) {
   pickColor = s.color || ""; tol = s.tol || 25; simTo = null; dupMode = false; render();
 }
 function chips() {
-  const nav = $("fams"); nav.innerHTML = "";
-  const all = document.createElement("button");
-  all.className = "chip" + (fam === null ? " on" : ""); all.innerHTML = `Toutes <i>${items.length}</i>`;
-  all.className = "chip" + (fam === null && tab === null && dev === null ? " on" : "");
-  all.onclick = () => { fam = null; tab = null; dev = null; render(); }; nav.appendChild(all);
+  const nav = $("fams"), row = $("secs"); nav.innerHTML = ""; row.innerHTML = "";
+  const live = items.filter(it => !gone.has(it.i));
+  const btn = (cls, html, on, title) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (cls ? " " + cls : "") + (on ? " on" : ""); b.innerHTML = html;
+    if (title) b.title = title;
+    return b;
+  };
+  const all = btn("", `Toutes <i>${live.length}</i>`, fam === null && proj === null && dev === null && !dupMode);
+  all.onclick = () => { dev = null; dupMode = false; pickTab(null, null); }; nav.appendChild(all);
   if (dev !== null) {
-    const b = document.createElement("button"); b.className = "chip on";
-    b.innerHTML = `Procédé : ${esc(window.DEVLABEL ? DEVLABEL(dev) : dev)} <i>×</i>`;
+    const b = btn("", `Procédé : ${esc(window.DEVLABEL ? DEVLABEL(dev) : dev)} <i>×</i>`, true);
     b.onclick = () => { dev = null; render(); }; nav.appendChild(b);
   }
-  TABS.forEach(t => {
-    const n = items.filter(it => !gone.has(it.i) && (it.tb || []).some(x => x.toLowerCase() === t.toLowerCase())).length;
-    const b = document.createElement("button");
-    b.className = "chip tab" + (tab === t ? " on" : "");
-    b.innerHTML = `${esc(t)} <i>${n}</i>`;
-    b.onclick = () => { tab = tab === t ? null : t; fam = null; if (mode !== "wall") setMode("wall"); else render(); };
+  // Ligne 1 : un bouton par projet (tableau racine), le dernier rempli d'abord, les vides à la fin.
+  const roots = TABS.filter(t => rootOf(t) === t);
+  const stat = new Map(roots.map(r => [r, { n: 0, d: 0 }]));
+  live.forEach(it => {
+    const seen = new Set();
+    (it.tb || []).forEach(t => {
+      const r = rootOf(t), s = stat.get(r);
+      if (!s || seen.has(r)) return;
+      seen.add(r); s.n++; s.d = Math.max(s.d, it.d || 0);
+    });
+  });
+  roots.sort((a, b) => (stat.get(b).n > 0) - (stat.get(a).n > 0) || stat.get(b).d - stat.get(a).d || a.localeCompare(b, "fr"));
+  roots.forEach(r => {
+    const s = stat.get(r), sub = sectionsOf(r).length > 0;
+    const b = btn("tab" + (s.n ? "" : " empty"), `${esc(r)}${sub ? " ▸" : ""} <i>${s.n}</i>`, proj === r);
+    if (sub) b.title = r + " : " + sectionsOf(r).length + " sections";
+    b.onclick = () => pickTab(proj === r ? null : r, null);
     nav.appendChild(b);
   });
-  const nb = document.createElement("button"); nb.className = "chip newtab"; nb.textContent = "+ Tableau";
+  const nb = btn("newtab", "", false); nb.textContent = "+ Tableau";
   nb.onclick = e => {
     e.stopPropagation();
     const inp = document.createElement("input"); inp.className = "chip newtab"; inp.placeholder = tr("Nom du nouveau tableau");
@@ -458,12 +543,45 @@ function chips() {
     };
   };
   nav.appendChild(nb);
+  // « Plus » : familles auto, doublons, recherches enregistrées, pas encore classées (2e ligne).
+  const extraOn = fam !== null || dupMode, showMore = moreOpen || extraOn;
+  const more = btn("more", `Plus <i>${extraOn ? "•" : "▾"}</i>`, showMore, "Familles auto, doublons, recherches enregistrées");
+  more.onclick = () => {
+    if (extraOn) { fam = null; dupMode = false; moreOpen = false; render(); }
+    else { moreOpen = !moreOpen; chips(); }
+  };
+  nav.appendChild(more);
+  if (showMore) moreRow(row);
+  else if (proj !== null) sectionRow(row, live, stat.get(proj) ? stat.get(proj).n : 0);
+  row.classList.toggle("open", row.childElementCount > 0);
+  fitTop();
+}
+function sectionRow(row, live, total) {
+  const secs = sectionsOf(proj).sort((a, b) => (/-parking$/i.test(a) - /-parking$/i.test(b)) || a.localeCompare(b, "fr"));
+  if (!secs.length) return;
+  const lead = document.createElement("span"); lead.className = "lead"; lead.textContent = proj; row.appendChild(lead);
+  const mk = (cls, label, n, on, title, go) => {
+    const b = document.createElement("button");
+    b.className = "chip " + cls + (on ? " on" : ""); b.innerHTML = `${label} <i>${n}</i>`;
+    if (title) b.title = title;
+    b.onclick = go; row.appendChild(b);
+  };
+  mk("tab", "Tout", total, sec === null, "", () => pickTab(proj, null));
+  secs.forEach(t => {
+    const n = live.filter(it => inTab(it, t)).length;
+    mk("tab" + (n ? "" : " empty"), esc(t.slice(proj.length + 1)), n, sec === t, t, () => pickTab(proj, sec === t ? null : t));
+  });
+  const loose = live.filter(it => inProj(it, proj) && !(it.tb || []).some(t => rootOf(t) === proj && lc(t) !== lc(proj))).length;
+  if (loose || sec === LOOSE)
+    mk("loose", "non rangées", loose, sec === LOOSE, "Dans le projet, sans section : à ranger.", () => pickTab(proj, sec === LOOSE ? null : LOOSE));
+}
+function moreRow(nav) {
   if (D.families.length) { const sp = document.createElement("span"); sp.className = "sep"; sp.textContent = "Familles auto"; nav.appendChild(sp); }
   D.families.forEach(f => {
     const b = document.createElement("button");
     b.className = "chip" + (fam === f.id ? " on" : "");
     b.innerHTML = `<span class="dot" style="background:${esc(f.color)}"></span>${esc(f.label)} <i>${f.size}</i>`;
-    b.onclick = () => { fam = fam === f.id ? null : f.id; tab = null; render(); if (mode === "graph" && fam !== null) focusFam(fam); };
+    b.onclick = () => { fam = fam === f.id ? null : f.id; proj = null; sec = null; syncHash(); render(); if (mode === "graph" && fam !== null) focusFam(fam); };
     nav.appendChild(b);
   });
   const nd = liveDups();
@@ -681,7 +799,7 @@ async function setTabs(it, list) {
   document.querySelectorAll(`.card[data-i="${it.i}"] .save`).forEach(b => paintSave(b, it));
   chips();
   if (sideIt && sideIt.i === it.i && $("side").classList.contains("open")) openSide(it);
-  if (tab !== null && !it.tb.some(t => t.toLowerCase() === tab.toLowerCase())) render();
+  if (proj !== null && !inSel(it)) render();
 }
 function paintSave(btn, it) {
   const n = (it.tb || []).length;
@@ -817,20 +935,21 @@ cv.addEventListener("wheel", e => {
 }, { passive: false });
 addEventListener("resize", () => { if (mode === "graph") resize(); });
 
-window.setDevFilter = id => { dev = id; fam = null; tab = null; };
+window.setDevFilter = id => { dev = id; fam = null; proj = null; sec = null; syncHash(); };
 function setMode(m) {
   if (m === "taxo" && !window.Taxo) m = "graph";  // old build without devices.json
   mode = m; $("tWall").classList.toggle("on", m === "wall"); $("tGraph").classList.toggle("on", m === "graph" || m === "taxo");
   $("wall").style.display = m === "wall" ? "" : "none"; $("graph").style.display = m === "graph" ? "block" : "none";
-  if (window.Taxo) { if (m === "taxo") Taxo.show($("fams").getBoundingClientRect().bottom); else Taxo.hide(); }
-  if (m === "graph") { const top = $("fams").getBoundingClientRect().bottom; $("graph").style.top = top + "px"; resize(); if (!view.set) { fit(); view.set = true; } }
+  if (window.Taxo) { if (m === "taxo") Taxo.show(navBottom()); else Taxo.hide(); }
+  if (m === "graph") { const top = navBottom(); $("graph").style.top = top + "px"; resize(); if (!view.set) { fit(); view.set = true; } }
   render();
 }
 $("tWall").onclick = () => setMode("wall");
 $("tGraph").onclick = () => setMode("taxo");
 $("q").oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
 loadBoards(); loadSaved();
-const voir = /voir=([^&]+)/.exec(location.hash), flags = location.hash.replace(/voir=[^&]*/, "");
+readHash();
+const voir = /voir=([^&]+)/.exec(location.hash), flags = location.hash.replace(/(voir|tableau|section)=[^&]*/g, "");
 if (voir) { const rel = decodeURIComponent(voir[1]), it = items.find(i => i.r === rel); if (it) setTimeout(() => openSide(it), 0); }
 if (flags.includes("doublons")) dupMode = true;
 if (flags.includes("filtres")) $("filters").classList.add("open");

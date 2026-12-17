@@ -75,3 +75,34 @@ def test_active_tableau_unreadable_file(vault):
     (vault / ".wiki-inspi").mkdir(exist_ok=True)
     (vault / ".wiki-inspi" / "tableau-actif.json").write_text("{oops", encoding="utf-8")
     assert TB.get_actif(vault) == {"nom": "", "depuis": 0}
+
+
+def test_rename_notes_index_and_planche(vault):
+    (vault / "Library" / "b.md").write_text('---\ntype: image\ntableaux: ["p-ciel", "Typo"]\n---\n# B\n', encoding="utf-8")
+    TB.set_note(vault, "Library/a.md", ["p-ciel", "site-osteo"])
+    TB.save_planche(vault, "p", {"piles": {"p-ciel": {"x": 10, "y": 20}}, "order": {"p-ciel": ["Library/b.md"]}})
+    assert TB.rename(vault, "p-ciel", "p-nuit") == 2
+    fm, _ = L.read_frontmatter(vault / "Library" / "b.md")
+    assert fm["tableaux"] == ["p-nuit", "Typo"]
+    fm, _ = L.read_frontmatter(vault / "Library" / "a.md")
+    assert TB.of_note(fm) == ["p-nuit", "site-osteo"]
+    idx = TB.all_names(vault)
+    assert "p-ciel" not in idx and idx.index("p-nuit") == 0
+    pl = TB.load_planche(vault)["p"]
+    assert pl["piles"] == {"p-nuit": {"x": 10.0, "y": 20.0, "hidden": False}} and pl["order"] == {"p-nuit": ["Library/b.md"]}
+
+
+def test_rename_refuses_existing_or_empty(vault):
+    TB.set_note(vault, "Library/a.md", ["p-ciel", "p-outil"])
+    with pytest.raises(ValueError):
+        TB.rename(vault, "p-ciel", "P-Outil")
+    with pytest.raises(ValueError):
+        TB.rename(vault, "p-ciel", "  ")
+
+
+def test_save_planche_cleans_input(vault):
+    rec = TB.save_planche(vault, "p", {"gap": 999, "piles": {"[[x]]": {"x": "nan", "y": 1e12, "hidden": 1}, "ok": "no"},
+                                       "order": {"a": ["Library/a.md", 3]}})
+    assert rec == {"gap": 60, "piles": {"x": {"x": 0.0, "y": 1e6, "hidden": True}}, "order": {"a": ["Library/a.md"]}}
+    with pytest.raises(ValueError):
+        TB.save_planche(vault, "", {})

@@ -114,6 +114,97 @@ def of_note(fm: dict) -> list[str]:
     return names
 
 
+def rename(vault: Path, old: object, new: object) -> int:
+    """Rename a tableau in every note that has it and in the index (same place in the list).
+    Returns the number of notes changed. Refuses an empty name or one already used."""
+    import inspilib as L
+
+    old, new = clean_name(old), clean_name(new)
+    if not old or not new:
+        raise ValueError("empty name")
+    if old.casefold() == new.casefold():
+        return 0
+    if new.casefold() in {n.casefold() for n in all_names(vault)}:
+        raise ValueError(f"a tableau named {new} already exists")
+    changed = 0
+    for d in NOTE_DIRS:
+        for p in sorted((vault / d).glob("*.md")):
+            fm, _ = L.read_frontmatter(p)
+            names = of_note(fm) if fm else []
+            if old.casefold() in {n.casefold() for n in names}:
+                set_note(vault, str(p.relative_to(vault)), [new if n.casefold() == old.casefold() else n for n in names])
+                changed += 1
+    idx, seen = [], set()
+    for n in all_names(vault) or [old]:
+        n = new if n.casefold() == old.casefold() else n
+        if n.casefold() not in seen:
+            idx.append(n)
+            seen.add(n.casefold())
+    if new.casefold() not in seen:
+        idx.append(new)
+    _write_atomic(_index(vault), json.dumps(idx, ensure_ascii=False, indent=1))
+    if get_actif(vault)["nom"].casefold() == old.casefold():
+        set_actif(vault, new)
+    pl = load_planche(vault)
+    for proj in pl.values():
+        piles = proj.get("piles", {})
+        for k in [k for k in piles if k.casefold() == old.casefold()]:
+            piles[new] = piles.pop(k)
+        order = proj.get("order", {})
+        for k in [k for k in order if k.casefold() == old.casefold()]:
+            order[new] = order.pop(k)
+    _write_atomic(_planche_path(vault), json.dumps(pl, ensure_ascii=False))
+    return changed
+
+
+# The planche (hand sorting board) of each project: where each pile sits, which piles are hidden,
+# the order of the images in a pile, the space between images. Membership itself is never stored
+# here: a pile is a tableau, so it lives in the notes' `tableaux:` lists.
+MAX_ORDER = 2000
+
+
+def _planche_path(vault: Path) -> Path:
+    return vault / ".wiki-inspi" / "planche.json"
+
+
+def load_planche(vault: Path) -> dict:
+    try:
+        data = json.loads(_planche_path(vault).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _num(v, lo=-1e6, hi=1e6) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return round(max(lo, min(hi, f)), 1) if f == f else 0.0
+
+
+def save_planche(vault: Path, projet: object, data: object) -> dict:
+    """Replace one project's planche. Keeps only known fields, cleaned."""
+    projet = clean_name(projet)
+    if not projet or not isinstance(data, dict):
+        raise ValueError("bad planche")
+    piles = {}
+    for name, p in list((data.get("piles") or {}).items())[:200]:
+        name = clean_name(name)
+        if name and isinstance(p, dict):
+            piles[name] = {"x": _num(p.get("x")), "y": _num(p.get("y")), "hidden": bool(p.get("hidden"))}
+    order = {}
+    for name, rels in list((data.get("order") or {}).items())[:200]:
+        name = clean_name(name)
+        if name and isinstance(rels, list):
+            order[name] = [str(r)[:300] for r in rels[:MAX_ORDER] if isinstance(r, str)]
+    rec = {"gap": int(_num(data.get("gap", 12), 0, 60)), "piles": piles, "order": order}
+    all_ = load_planche(vault)
+    all_[projet] = rec
+    _write_atomic(_planche_path(vault), json.dumps(all_, ensure_ascii=False))
+    return rec
+
+
 # The active tableau: set by `inspi tableau-actif <name>` at the start of a veille, so the
 # extension's Cosmos shortcut (Alt+Shift+C) files into it rather than into an old menu choice.
 def _actif_path(vault: Path) -> Path:

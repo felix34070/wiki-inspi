@@ -188,33 +188,67 @@ body:has(#side.open) #bar{left:calc((100% - min(clamp(400px,42vw,760px),100%)) /
 #tmenu input{width:100%;margin-top:6px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:8px;padding:8px 10px;color:var(--ink);font:inherit;font-size:13px}
 #tmenu input:focus{outline:none;border-color:rgba(255,255,255,.16)}
 
-/* Taxonomie */
-#taxo{display:none;position:fixed;left:0;right:0;bottom:0;top:0;z-index:1}
-#taxo canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
-#taxo canvas.drag{cursor:grabbing}
-#taxo .thint{position:absolute;left:28px;bottom:20px;color:var(--mute);font-size:11px;pointer-events:none;letter-spacing:.01em}
-#taxo .ttip{position:absolute;pointer-events:none;max-width:320px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;color:var(--ink);opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
-#taxo .ttip.on{opacity:1;transform:none}
-#taxo .tcard{position:absolute;left:24px;top:20px;width:340px;max-height:calc(100% - 80px);overflow:auto;background:var(--glass);backdrop-filter:saturate(180%) blur(28px);-webkit-backdrop-filter:saturate(180%) blur(28px);border:1px solid var(--line);border-radius:18px;padding:20px;opacity:0;transform:translateX(-8px);pointer-events:none;transition:opacity .22s ease,transform .22s ease}
-#taxo .tcard.on{opacity:1;transform:none;pointer-events:auto}
-#taxo .tcard .fam{display:flex;gap:8px;align-items:center;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-#taxo .tcard .fam span{width:8px;height:8px;border-radius:50%}
-#taxo .tcard h3{font:500 22px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,sans-serif;letter-spacing:-.02em;margin:10px 0 8px}
-#taxo .tcard .def{color:#d1d1d6;font-size:13px;line-height:1.5;margin:0 0 14px}
-#taxo .tcard .n{font-size:11px;color:var(--mute);margin-bottom:10px}
-#taxo .tcard .read{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:none;color:#d1d1d6;font:inherit;font-size:12px;line-height:1.45;text-align:left;padding:8px;border-radius:10px;cursor:pointer}
-#taxo .tcard .read:hover{background:rgba(255,255,255,.06)}
-#taxo .tcard .read img{width:44px;height:44px;object-fit:cover;border-radius:4px;flex:none}
-#taxo .tcard .row{display:flex;gap:8px;margin-top:14px}
-#taxo .tcard .row button{background:rgba(255,255,255,.08);border:none;color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:12px;cursor:pointer}
-#taxo .tcard .row .go{background:var(--ink);color:#000}
+/* Planche : les sections d'un projet en tas */
+#planche{display:none;position:fixed;left:0;right:0;bottom:0;top:0;z-index:1;--lab:30px;overflow:hidden}
+#planche .pbar{position:absolute;left:28px;right:28px;top:4px;z-index:3;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#planche .pchips{display:flex;gap:4px;flex-wrap:wrap}
+#planche .chip.poff{opacity:.45}
+#planche .chip.pdrop{background:#0a84ff;color:#fff}
+#planche .psp{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px;margin-left:auto}
+#planche .psp input{width:90px;accent-color:var(--ink)}
+#planche #pBack[hidden]{display:none}
+#planche .pstage{position:absolute;inset:0;touch-action:none}
+#planche .pstage.pan{cursor:grabbing}
+#planche .pworld{position:absolute;left:0;top:0;transform-origin:0 0}
+#planche .ppile{position:absolute;left:0;top:0;transition:opacity .25s}
+#planche .plab{position:absolute;left:0;top:calc(var(--lab) - 14px);transform-origin:0 0;transform:scale(var(--inv,1)) translateY(-100%);display:flex;align-items:baseline;gap:8px;white-space:nowrap;cursor:pointer;user-select:none;padding-right:20px}
+#planche .plab b{font-weight:500;font-size:15px;letter-spacing:-.01em;outline:none;border-radius:4px;padding:0 2px;margin-left:-2px;min-width:20px}
+#planche .plab b[contenteditable=true]{background:rgba(255,255,255,.1);cursor:text}
+#planche .plab b:empty::before{content:attr(data-ph);color:var(--mute)}
+#planche .plab:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.3)}
+#planche .plab i{font-style:normal;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+#planche .pbox{position:absolute;left:-8px;top:calc(var(--lab) - 8px);border-radius:10px;border:1.5px solid transparent;transition:border-color .15s,background .15s}
+#planche .ppile.target .pbox{border-color:#0a84ff;background:rgba(10,132,255,.06)}
+#planche .ppile.parking .plab b{color:var(--mute)}
+#planche .ppile.parking .pbox{border:1.5px dashed rgba(255,255,255,.14)}
+#planche .ppile.parking.target .pbox{border-color:#0a84ff}
+#planche .ppile.empty .pbox::after{content:"vide";position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:12px}
+#planche .pim{position:absolute;left:0;top:0;border-radius:3px;overflow:hidden;background:#1a1a1d;cursor:grab;transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s cubic-bezier(.2,.8,.2,1),height .32s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#planche .pim img,#planche .pti img,.pghost img{width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block;pointer-events:none;user-select:none}
+#planche .pim:hover{outline:1.5px solid #0a84ff;outline-offset:1px;z-index:2}
+#planche .still .pim{transition:none}
+#planche .pim.off,#planche .ppile.off{opacity:0;pointer-events:none}
+#planche .pph{position:absolute;left:0;top:0;border-radius:3px;border:1.5px solid #0a84ff;background:rgba(10,132,255,.16);display:none;transition:transform .32s cubic-bezier(.2,.8,.2,1),width .32s,height .32s}
+.pghost{position:fixed;left:0;top:0;z-index:40;pointer-events:none;border-radius:4px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 1.5px #0a84ff;transform-origin:0 0}
+.pghost.new{box-shadow:0 18px 40px rgba(0,0,0,.55),0 0 0 1.5px var(--ink)}
+#planche .ptray{position:absolute;right:16px;top:52px;bottom:24px;width:212px;z-index:3;background:var(--glass);backdrop-filter:saturate(180%) blur(28px);-webkit-backdrop-filter:saturate(180%) blur(28px);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;transition:border-color .15s,transform .25s ease}
+#planche .ptray.target{border-color:#0a84ff}
+#planche .ptray.closed{transform:translateX(calc(100% - 44px))}
+#planche .ptray header{all:unset;display:flex;align-items:baseline;gap:8px;padding:14px 14px 4px}
+#planche .ptray header b{font-weight:500;font-size:14px}
+#planche .ptray header i{font-style:normal;color:var(--mute);font-size:12px}
+#planche .ptray header button{margin-left:auto;background:none;border:none;color:var(--mute);font:inherit;cursor:pointer;padding:0}
+#planche .ptray p{margin:0 14px 10px;color:var(--mute);font-size:11px}
+#planche .plist{overflow:auto;padding:0 10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+#planche .pti{aspect-ratio:1;border-radius:4px;overflow:hidden;cursor:grab;background:#1a1a1d}
+#planche .pti:hover{outline:1.5px solid #0a84ff}
+#planche .pempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+#planche .ptoast{position:absolute;left:50%;bottom:20px;transform:translateX(-50%) translateY(8px);z-index:4;display:flex;gap:12px;align-items:center;background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:calc(100% - 520px)}
+#planche .ptoast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#planche .ptoast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#planche .ptoast button{background:none;border:none;color:#64d2ff;font:inherit;font-weight:600;cursor:pointer}
+#planche .phint{position:absolute;left:28px;bottom:18px;z-index:2;color:var(--mute);font-size:11px;pointer-events:none}
+body.m-planche #q,body.m-planche #count,body.m-planche #sort,body.m-planche #fbtn,body.m-planche #filters{display:none!important}
+.card .sim{position:absolute;top:8px;left:8px;height:28px;padding:0 12px;border:none;border-radius:999px;background:rgba(20,20,22,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:400 12px/28px inherit;font-family:inherit;opacity:0;cursor:pointer;z-index:2;transition:background .15s}
+.card:hover .sim{opacity:1}
+.card .sim:hover{background:var(--ink);color:#000}
 @media (max-width:700px){header,#fams,#wall,#filters,#simbar{padding-left:14px;padding-right:14px}}
 </style>
 </head>
 <body>
 <header>
   <h1>Wiki Inspi</h1>
-  <div class="tabs"><button id="tWall" class="on">Mur</button> <button id="tGraph">Taxonomie</button></div>
+  <div class="tabs"><button id="tWall" class="on">Mur</button> <button id="tPlanche">Planche</button></div>
   <input id="q" type="search" placeholder="Rechercher un style, une ambiance, un mot…" title="Chercher : titre, style, ambiance, procédé, tableau, texte dans l'image">
   <span class="count" id="count"></span>
   <select id="sort" title="Trier"><option value="new">Plus récentes</option><option value="old">Plus anciennes</option><option value="color">Par couleur</option><option value="title">Par titre</option><option value="board">Par tableau</option><option value="fam">Par famille</option></select>
@@ -223,10 +257,9 @@ body:has(#side.open) #bar{left:calc((100% - min(clamp(400px,42vw,760px),100%)) /
 <section id="filters"></section>
 <nav id="fams"></nav>
 <nav id="secs"></nav>
-<div id="simbar"><span id="simtxt"></span><button id="simall">Tout sélectionner</button><button id="simback">Retour au mur</button></div>
+<div id="simbar"><span id="simtxt"></span><button id="simback">Retour au mur</button></div>
 <main id="wall"></main>
-<div id="graph"><canvas id="cv"></canvas><div id="hint">Glisser pour se déplacer, molette pour zoomer, clic : la fiche, Maj + clic : ajouter au moodboard.</div></div>
-<div id="bar"><span class="msg" id="selmsg"></span><button class="alt" id="bsim">Plus comme ça</button><select id="btarget"><option value="">Nouveau moodboard</option></select><input id="bname" placeholder="nom du moodboard"><button id="bmake">Créer le moodboard</button><button class="ghost" id="bclear">Vider la sélection</button><span class="msg" id="bres"></span></div>
+<div id="graph"><canvas id="cv"></canvas><div id="hint">Glisser pour se déplacer, molette pour zoomer, clic : la fiche.</div></div>
 <div id="toast"><span id="toastmsg"></span><button id="undo">Annuler</button></div>
 <aside id="side"><button id="close">×</button><div id="sideBody"></div></aside>
 <script>
@@ -241,7 +274,7 @@ const EN_EXACT = {
   "Les images pas encore classées n'ont pas de couleur : elles sortent de ce filtre.": "Images not classified yet have no color: this filter leaves them out.",
   "Enregistrer cette recherche": "Save this search", "nom de la recherche": "search name", "Tableau qui se remplit tout seul": "Board that fills itself",
   "Enregistrer": "Save", "Recherches :": "Searches:", "Retirer cette recherche": "Remove this search", "Recherche enregistrée": "Search saved",
-  "Chercher : titre, style, ambiance, procédé, tableau, texte dans l'image": "Search: title, style, mood, device, board, text in the picture", "Rechercher un style, une ambiance, un mot…": "Search a style, a mood, a word…", "Palette": "Palette", "Procédés": "Devices", "Lecture": "Reading", "Texte": "Text", "Copié": "Copied", "Enregistrer": "Save", "Enregistrer dans…": "Save to…", "Tableaux": "Boards", "Taxonomie": "Taxonomy", "Tableau Pinterest": "Pinterest board", "Suggérés": "Suggested", "suggéré": "suggested", "Nouveau tableau…": "New board…", "+ Tableau": "+ Board", "Familles auto": "Auto families", "Nom du nouveau tableau": "New board name", "Nouveau moodboard": "New moodboard", "Créer le moodboard": "Create moodboard",
+  "Chercher : titre, style, ambiance, procédé, tableau, texte dans l'image": "Search: title, style, mood, device, board, text in the picture", "Rechercher un style, une ambiance, un mot…": "Search a style, a mood, a word…", "Palette": "Palette", "Procédés": "Devices", "Lecture": "Reading", "Texte": "Text", "Copié": "Copied", "Enregistrer": "Save", "Enregistrer dans…": "Save to…", "Tableaux": "Boards", "Taxonomie": "Taxonomy", "Planche": "Board", "À ranger": "To sort", "← Tous les tas": "← All piles", "Espace": "Spacing", "Afficher ce tas": "Show this pile", "Masquer ce tas (il reste dans le tableau)": "Hide this pile (it stays in the board)", "Nom de la piste": "Pile name", "Cette section existe déjà : glisse l'image sur son tas.": "This section already exists: drag the picture onto its pile.", "Images du projet dans aucune section. Glisse-les sur la planche.": "Project pictures in no section. Drag them onto the board.", "Choisis un projet en haut : ses sections s'affichent en tas.": "Pick a project at the top: its sections show as piles.", "Tableau Pinterest": "Pinterest board", "Suggérés": "Suggested", "suggéré": "suggested", "Nouveau tableau…": "New board…", "+ Tableau": "+ Board", "Familles auto": "Auto families", "Nom du nouveau tableau": "New board name", "Nouveau moodboard": "New moodboard", "Créer le moodboard": "Create moodboard",
   "Ajouter": "Add", "Vider la sélection": "Clear selection", "Tout sélectionner": "Select all", "Retour au mur": "Back to the wall",
   "Annuler": "Undo", "Supprimer": "Delete", "Ouvrir dans Obsidian": "Open in Obsidian", "Retirer du moodboard": "Remove from moodboard",
   "Ajouter au moodboard": "Add to moodboard", "Effacer les filtres": "Clear filters", "Toutes": "All", "Doublons": "Duplicates",
@@ -345,20 +378,21 @@ function inSel(it) {
   return inTab(it, sec);
 }
 function syncHash() {  // écrit le projet / la section dans l'adresse : le bouton Retour revient en arrière
-  const h = proj === null ? "" : "tableau=" + encodeURIComponent(proj) + (sec === null ? "" : "&section=" + (sec === LOOSE ? "non-rangees" : encodeURIComponent(sec.slice(proj.length + 1))));
+  let h = proj === null ? "" : "tableau=" + encodeURIComponent(proj) + (sec === null || mode === "planche" ? "" : "&section=" + (sec === LOOSE ? "non-rangees" : encodeURIComponent(sec.slice(proj.length + 1))));
+  if (mode === "planche") h += (h ? "&" : "") + "vue=planche";
   if (location.hash.replace(/^#/, "") !== h) history.pushState(null, "", h ? "#" + h : location.pathname + location.search);
 }
 function pickTab(p, s) {
   proj = p; sec = p === null ? null : s; fam = null; dupMode = false; moreOpen = false;
   syncHash();
-  if (mode !== "wall") setMode("wall"); else render();
+  if (mode !== "wall" && mode !== "planche") setMode("wall"); else render();
 }
 const navBottom = () => Math.max($("fams").getBoundingClientRect().bottom, $("secs").getBoundingClientRect().bottom);
 let lastTop = -1;
-function fitTop() {  // la 2e ligne change la hauteur de l'en-tête : recaler le graphe et la taxonomie
+function fitTop() {  // la 2e ligne change la hauteur de l'en-tête : recaler le graphe et la planche
   const top = navBottom(); if (top === lastTop) return; lastTop = top;
   if (mode === "graph") { $("graph").style.top = top + "px"; resize(); requestDraw(); }
-  else if (mode === "taxo" && window.Taxo) Taxo.show(top);
+  else if (mode === "planche" && window.Planche) Planche.show(top);
 }
 function readHash() {
   const h = new URLSearchParams(location.hash.replace(/^#/, "")), t = h.get("tableau");
@@ -463,9 +497,9 @@ function filters() {
   if (pickColor) crow.querySelector("#cclear").onclick = () => { pickColor = ""; render(); };
   if (location.protocol !== "file:") {
     const srow = document.createElement("div"); srow.className = "frow srow";
-    srow.innerHTML = `<b>Enregistrer cette recherche</b><input type="text" id="sname" placeholder="nom de la recherche"><label class="note"><input type="checkbox" id="sboard"> Tableau qui se remplit tout seul</label><button id="ssave">Enregistrer</button><span class="note" id="smsg"></span>`;
+    srow.innerHTML = `<b>Enregistrer cette recherche</b><input type="text" id="sname" placeholder="nom de la recherche"><button id="ssave">Enregistrer</button><span class="note" id="smsg"></span>`;
     box.appendChild(srow);
-    srow.querySelector("#ssave").onclick = () => saveSearch(srow.querySelector("#sname").value.trim(), srow.querySelector("#sboard").checked).then(m => srow.querySelector("#smsg").textContent = m).catch(e => srow.querySelector("#smsg").textContent = "Échec : " + e.message);
+    srow.querySelector("#ssave").onclick = () => saveSearch(srow.querySelector("#sname").value.trim(), false).then(m => srow.querySelector("#smsg").textContent = m).catch(e => srow.querySelector("#smsg").textContent = "Échec : " + e.message);
   }
   const active = FACETS.reduce((a, [k]) => a + sel[k].size, 0) + (pickColor ? 1 : 0);
   if (active) { const cl = document.createElement("button"); cl.id = "clear"; cl.textContent = "Effacer les filtres"; cl.onclick = () => { FACETS.forEach(([k]) => sel[k].clear()); pickColor = ""; render(); }; box.appendChild(cl); }
@@ -552,7 +586,7 @@ function chips() {
   };
   nav.appendChild(more);
   if (showMore) moreRow(row);
-  else if (proj !== null) sectionRow(row, live, stat.get(proj) ? stat.get(proj).n : 0);
+  else if (proj !== null && mode !== "planche") sectionRow(row, live, stat.get(proj) ? stat.get(proj).n : 0);
   row.classList.toggle("open", row.childElementCount > 0);
   fitTop();
 }
@@ -617,10 +651,9 @@ let shown = [], drawn = 0;
 const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: "1200px" });
 function card(it) {
   const c = document.createElement("div"); c.className = "card"; c.dataset.i = it.i;
-  c.innerHTML = `<button class="pick" title="Ajouter au moodboard">+</button><button class="del" title="Supprimer (corbeille du vault)">×</button><button class="save"></button><img loading="lazy" src="${esc(it.img)}" alt=""><span></span>`;
+  c.innerHTML = `<button class="sim">Plus comme ça</button><button class="del" title="Supprimer (corbeille du vault)">×</button><button class="save"></button><img loading="lazy" src="${esc(it.img)}" alt=""><span></span>`;
   c.querySelector("span").textContent = it.t;
-  if (picked.has(it.i)) c.classList.add("sel");
-  c.querySelector(".pick").onclick = e => { e.stopPropagation(); togglePick(it, c); };
+  c.querySelector(".sim").onclick = e => { e.stopPropagation(); showSimilar([it.i], "px"); };
   c.querySelector(".del").onclick = e => { e.stopPropagation(); del([it]).catch(err => toast("Échec : " + err.message, false)); };
   const sv = c.querySelector(".save"); paintSave(sv, it);
   sv.onclick = e => { e.stopPropagation(); openTabMenu(it, sv); };
@@ -670,24 +703,6 @@ function more() {
   if (drawn < shown.length) { const s = document.createElement("div"); s.className = "sentinel"; s.style.height = "1px"; w.appendChild(s); io.observe(s); }
 }
 
-function togglePick(it, card) {
-  picked.has(it.i) ? picked.delete(it.i) : picked.add(it.i);
-  if (card) card.classList.toggle("sel", picked.has(it.i));
-  bar();
-}
-function boardSet() {
-  if (picked.size) return items.filter(i => picked.has(i.i));
-  return items.filter(matches).slice(0, 24);
-}
-function bar() {
-  const n = items.filter(matches).length;
-  $("selmsg").textContent = picked.size ? `${picked.size} image(s) choisie(s)` : `Sans sélection : les ${Math.min(24, n)} premières du filtre`;
-  $("bclear").style.display = picked.size ? "" : "none";
-  $("bsim").disabled = !picked.size;
-  const tgt = $("btarget").value;
-  $("bname").style.display = tgt ? "none" : "";
-  $("bmake").textContent = tgt ? "Ajouter" : "Créer le moodboard";
-}
 function slug(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80); }
 $("sort").onchange = e => { sortBy = e.target.value; render(); };
 $("undo").onclick = async () => {
@@ -696,46 +711,11 @@ $("undo").onclick = async () => {
   if (r.ok) { lastBatch.ids.forEach(i => gone.delete(i)); lastBatch = null; toast("Remise en place", false); render(); }
   else toast("Échec de l'annulation", false);
 };
-$("bclear").onclick = () => { picked.clear(); render(); };
-$("bsim").onclick = () => { if (picked.size) showSimilar([...picked]); };
 $("simback").onclick = () => { simTo = null; render(); };
-$("simall").onclick = () => { shown.forEach(it => picked.add(it.i)); render(); };
-$("btarget").onchange = () => bar();
-async function loadBoards(selectName) {
-  if (location.protocol === "file:") return;
-  try {
-    const list = await (await fetch("/boards")).json(), sel = $("btarget");
-    sel.innerHTML = `<option value="">Nouveau moodboard</option>` + list.map(b => `<option value="${esc(b.name)}">Ajouter à : ${esc(b.name)} (${b.images})</option>`).join("");
-    if (selectName) sel.value = selectName;
-    bar();
-  } catch (e) {}
-}
-$("bmake").onclick = async () => {
-  const res = $("bres");
-  if (location.protocol === "file:") { res.innerHTML = `Ouvre la galerie par <a href="/">127.0.0.1</a> pour créer un moodboard.`; return; }
-  const tgt = $("btarget").value;
-  const raw = tgt || $("bname").value.trim() || [query, ...FACETS.flatMap(([k]) => [...sel[k]])].filter(Boolean).join(" ") || "moodboard";
-  const name = tgt || slug(raw) || "moodboard", set = boardSet(), notes = set.map(i => i.r);
-  if (!notes.length) { res.textContent = "Aucune image."; return; }
-  res.textContent = "Création…";
-  try {
-    const r = await fetch("/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, title: raw, notes, mode: tgt ? "add" : "new" }) });
-    const j = await r.json();
-    if (r.status === 409) throw new Error("un moodboard de ce nom existe déjà : choisis « Ajouter à » ou un autre nom");
-    if (!r.ok) throw new Error(j.error || r.status);
-    res.innerHTML = (tgt ? `${j.placed} ajoutée(s)` + (j.skipped ? `, ${j.skipped} déjà dedans` : "") : `${j.placed} images`) + ` dans <b></b> · <a href="${esc(j.open)}">Ouvrir dans Obsidian</a>`;
-    res.querySelector("b").textContent = name;
-    const ids = set.map(i => i.i);
-    picked.clear(); $("bname").value = "";
-    await loadBoards(name);
-    showSimilar(simTo && tgt ? [...new Set([...simTo, ...ids])] : ids);
-  } catch (e) { res.textContent = "Échec : " + e.message; }
-};
-
 function render() {
   $("count").textContent = dupMode ? "doublons" : items.filter(matches).length + " images";
-  filters(); chips(); bar();
-  if (mode === "wall") wall(); else if (mode === "taxo") { if (window.Taxo) Taxo.refresh(); } else draw();
+  filters(); chips();
+  if (mode === "wall") wall(); else if (mode === "planche") { if (window.Planche) Planche.refresh(); } else draw();
 }
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[ch]);
@@ -749,13 +729,11 @@ function openSide(it) {
     ${pal.length ? `<div class="pal">${pal.map(h => `<span style="background:${esc(h)}" data-hex="${esc(h)}" title="${esc(h)}"></span>`).join("")}</div>` : ""}
     <dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd${r[2] ? ` class="${r[2]}"` : ""}>${esc(r[1])}</dd>`).join("")}</dl>
     <div class="row"><a href="${esc(it.o)}">Ouvrir dans Obsidian</a>${/^https?:/.test(it.src) ? `<a href="${esc(it.src)}" target="_blank" rel="noopener">Source</a>` : ""}
-    ${f ? `<button id="sFam">Famille : ${esc(f.label)}</button>` : ""}<button id="sSave">Enregistrer dans…</button><button id="sPick"></button><button id="sSim">Plus comme ça</button><button id="sTag">Même style</button><button id="sDel">Supprimer</button></div>`;
+    ${f ? `<button id="sFam">Famille : ${esc(f.label)}</button>` : ""}<button id="sSave">Enregistrer dans…</button><button id="sSim">Plus comme ça</button><button id="sTag">Même style</button><button id="sDel">Supprimer</button></div>`;
   const im = body.querySelector("img"); im.onerror = () => { im.onerror = null; im.src = it.img; };
   im.title = "Agrandir"; im.onclick = () => openLightbox(im.currentSrc || im.src, it.t);
   body.querySelector("h2").textContent = it.t;
   body.querySelectorAll(".pal span").forEach(sw => sw.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(sw.dataset.hex).then(() => toast(tr("Copié") + " " + sw.dataset.hex, false), () => {}); });
-  const sp = $("sPick"), upd = () => sp.textContent = picked.has(it.i) ? "Retirer du moodboard" : "Ajouter au moodboard";
-  upd(); sp.onclick = () => { togglePick(it); upd(); render(); };
   $("sDel").onclick = () => { $("side").classList.remove("open"); del([it]).catch(err => toast("Échec : " + err.message, false)); };
   $("sSim").onclick = () => { $("side").classList.remove("open"); showSimilar([it.i], "px"); };
   $("sTag").onclick = () => { $("side").classList.remove("open"); showSimilar([it.i], "tag"); };
@@ -800,6 +778,7 @@ async function setTabs(it, list) {
   chips();
   if (sideIt && sideIt.i === it.i && $("side").classList.contains("open")) openSide(it);
   if (proj !== null && !inSel(it)) render();
+  else if (mode === "planche" && window.Planche) Planche.refresh();
 }
 function paintSave(btn, it) {
   const n = (it.tb || []).length;
@@ -923,8 +902,7 @@ addEventListener("mouseup", e => {
   if (drag && !moved) {
     const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, half = BASE * view.s / 2;
     const hit = placed.filter(matches).reverse().find(it => Math.abs(it.gx * view.s + view.x - mx) < half && Math.abs(it.gy * view.s + view.y - my) < half);
-    if (hit && (e.altKey || e.shiftKey)) { togglePick(hit); requestDraw(); }
-    else if (hit) openSide(hit);
+    if (hit) openSide(hit);
   }
   drag = null; cv.classList.remove("drag");
 });
@@ -935,26 +913,40 @@ cv.addEventListener("wheel", e => {
 }, { passive: false });
 addEventListener("resize", () => { if (mode === "graph") resize(); });
 
+const DEVMAP = new Map((D.devices || []).flatMap(f => f.devices || []).map(d => [d.id, d]));
+window.DEVLABEL = id => (DEVMAP.get(id) || {}).label || id;
 window.setDevFilter = id => { dev = id; fam = null; proj = null; sec = null; syncHash(); };
 function setMode(m) {
-  if (m === "taxo" && !window.Taxo) m = "graph";  // old build without devices.json
-  mode = m; $("tWall").classList.toggle("on", m === "wall"); $("tGraph").classList.toggle("on", m === "graph" || m === "taxo");
+  mode = m; $("tWall").classList.toggle("on", m === "wall"); $("tPlanche").classList.toggle("on", m === "planche");
+  document.body.classList.toggle("m-planche", m === "planche");
   $("wall").style.display = m === "wall" ? "" : "none"; $("graph").style.display = m === "graph" ? "block" : "none";
-  if (window.Taxo) { if (m === "taxo") Taxo.show(navBottom()); else Taxo.hide(); }
+  syncHash(); chips();
+  if (window.Planche) { if (m === "planche") Planche.show(navBottom()); else Planche.hide(); }
   if (m === "graph") { const top = navBottom(); $("graph").style.top = top + "px"; resize(); if (!view.set) { fit(); view.set = true; } }
   render();
 }
 $("tWall").onclick = () => setMode("wall");
-$("tGraph").onclick = () => setMode("taxo");
+$("tPlanche").onclick = () => setMode("planche");
 $("q").oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
-loadBoards(); loadSaved();
+loadSaved();
+async function loadTabs() {  // data.js date du dernier passage du classement : relire les tableaux actuels
+  if (location.protocol === "file:") return;
+  try {
+    const js = await (await fetch("/tableaux")).json(), byR = new Map(items.map(it => [it.r, it]));
+    Object.entries(js.notes || {}).forEach(([r, tb]) => { const it = byR.get(r); if (it) it.tb = tb; });
+    TABS.splice(0, TABS.length, ...(js.all || []));
+    items.forEach(it => (it.tb || []).forEach(t => { if (!TABS.some(x => lc(x) === lc(t))) TABS.push(t); }));
+    rootMemoN = -1; readHash(); render();
+  } catch (e) {}
+}
+loadTabs();
 readHash();
 const voir = /voir=([^&]+)/.exec(location.hash), flags = location.hash.replace(/(voir|tableau|section)=[^&]*/g, "");
 if (voir) { const rel = decodeURIComponent(voir[1]), it = items.find(i => i.r === rel); if (it) setTimeout(() => openSide(it), 0); }
 if (flags.includes("doublons")) dupMode = true;
 if (flags.includes("filtres")) $("filters").classList.add("open");
-if (flags.includes("familles") || flags.includes("taxonomie")) setTimeout(() => setMode("taxo"), 0); else render();
+if (/planche|familles|taxonomie/.test(flags)) setTimeout(() => setMode("planche"), 0); else render();
 </script>
-<script src="inspi_taxo.js"></script>
+<script src="inspi_planche.js"></script>
 </body>
 </html>

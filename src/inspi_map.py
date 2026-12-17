@@ -303,7 +303,7 @@ def build(vault: Path = L.VAULT, vision_limit: int | None = None) -> Path:
         for t in it.get("tb", []):
             if t.casefold() not in {x.casefold() for x in tabs}:
                 tabs.append(t)
-    for it in items:  # thumbnail proportions, for the Taxonomie view (no layout jump while images load)
+    for it in items:  # thumbnail proportions, for the Planche view (no layout jump while images load)
         it["wh"] = thumb_size(out / it["img"])
     try:
         devices = json.loads(Path(__file__).with_name("devices.json").read_text(encoding="utf-8"))["families"]
@@ -318,13 +318,8 @@ def build(vault: Path = L.VAULT, vision_limit: int | None = None) -> Path:
             (Path(__file__).with_name("inspi_map.html")).read_text()
         )
         (out / "inspi_filter.js").write_text(Path(__file__).with_name("inspi_filter.js").read_text())
-        (out / "inspi_taxo.js").write_text(Path(__file__).with_name("inspi_taxo.js").read_text())
-        fam_labels = {f["id"]: f["label"] for f in families}
-        try:
-            SV.fill_boards(vault, items, fam_labels, {n["rel"]: n for n in all_notes}, log=True)
-        except Exception as e:  # a broken board must not stop the gallery
-            with (vault / ".wiki-inspi" / "saved.log").open("a") as fh:
-                fh.write(f"error: {e}\n")
+        (out / "inspi_planche.js").write_text(Path(__file__).with_name("inspi_planche.js").read_text())
+        (out / "inspi_taxo.js").unlink(missing_ok=True)  # the old Taxonomie view, replaced by the Planche
     return out / "index.html"
 
 

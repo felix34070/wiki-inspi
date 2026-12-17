@@ -7,8 +7,9 @@ no CORS headers are ever sent). Files served: the map folder and the vault's _at
 Writes: Moodboards/<safe name>.excalidraw.md (new, or appended after a backup in
 ~/.local/state/wiki-inspi/board-backups/); /delete moves Library/ or Inbox/ notes, and images
 nothing else uses, to <vault>/.trash/wiki-inspi/<batch>/ (logged in .wiki-inspi/deletions.jsonl);
-/restore moves a batch back without overwriting; /tableaux sets a note's `tableaux:` list (or creates
-an empty tableau) via inspi_tableaux.
+/restore moves a batch back without overwriting; /tableaux sets a note's `tableaux:` list, creates
+an empty tableau or renames one, via inspi_tableaux; /planche stores a project's planche layout
+(GET /planche reads them all; GET /tableaux gives every note's current list).
 """
 
 from __future__ import annotations
@@ -188,6 +189,11 @@ class H(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip("/")
         if path == "boards":
             return self._send(200, json.dumps(BA.list_boards(VAULT)).encode(), "application/json")
+        if path == "tableaux":  # the live lists: data.js is only rebuilt after a classification pass
+            notes = {n["rel"]: TB.of_note(n["fm"]) for n in L.load_notes(VAULT, ("Library", "Inbox"))}
+            return self._send(200, json.dumps({"all": TB.all_names(VAULT), "notes": notes}, ensure_ascii=False).encode(), "application/json")
+        if path == "planche":
+            return self._send(200, json.dumps(TB.load_planche(VAULT), ensure_ascii=False).encode(), "application/json")
         if path == "saved":
             return self._send(200, json.dumps(SV.load(VAULT)).encode(), "application/json")
         if path in ("today", "today.jpg"):
@@ -223,7 +229,7 @@ class H(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self._send(415, b"json only")
         route = urllib.parse.urlsplit(self.path).path
-        if route not in ("/board", "/delete", "/restore", "/saved", "/tableaux"):
+        if route not in ("/board", "/delete", "/restore", "/saved", "/tableaux", "/planche"):
             return self._send(404, b"not found")
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -237,10 +243,20 @@ class H(BaseHTTPRequestHandler):
             return self._send(
                 400, json.dumps({"error": str(e)}).encode(), "application/json"
             )
+        if route == "/planche":
+            try:
+                with SV.write_lock(VAULT):
+                    res = TB.save_planche(VAULT, req.get("projet"), req.get("data"))
+            except (ValueError, TypeError, OSError) as e:
+                return self._send(400, json.dumps({"error": str(e)}).encode(), "application/json")
+            return self._send(200, json.dumps(res, ensure_ascii=False).encode(), "application/json")
         if route == "/tableaux":
             try:
                 with SV.write_lock(VAULT):
-                    if req.get("create") is not None:
+                    if req.get("rename") is not None:
+                        n = TB.rename(VAULT, req.get("rename"), req.get("to"))
+                        res = {"renamed": n, "to": TB.clean_name(req.get("to")), "all": TB.all_names(VAULT)}
+                    elif req.get("create") is not None:
                         name = TB.clean_name(req.get("create"))
                         if not name:
                             raise ValueError("empty name")

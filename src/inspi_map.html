@@ -244,6 +244,18 @@ body.m-planche #q,body.m-planche #count,body.m-planche #sort,body.m-planche #fbt
 .card .sim{position:absolute;top:8px;left:8px;height:28px;padding:0 12px;border:none;border-radius:999px;background:rgba(20,20,22,.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;font:400 12px/28px inherit;font-family:inherit;opacity:0;cursor:pointer;z-index:2;transition:background .15s}
 .card:hover .sim{opacity:1}
 .card .sim:hover{background:var(--ink);color:#000}
+/* Mur : colonnes remplies de gauche à droite (les plus récentes en haut), taille par crans */
+#wall.mason{columns:auto}
+#wall.mason .mrow{display:flex;gap:var(--mg,8px);align-items:flex-start}
+#wall.mason .mcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:var(--mg,8px)}
+#wall.mason .card{margin:0}
+#wall.mason .card img{height:auto}
+#wall.tiny .card .sim,#wall.tiny .card .save,#wall.tiny .card .del,#wall.tiny .card span{display:none}
+#wall.tiny .card:hover{outline:1.5px solid var(--ink);outline-offset:-1.5px}
+#wall.tiny .card{border-radius:2px}
+.zoomw{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;line-height:1}
+.zoomw input{width:84px;accent-color:var(--ink)}
+body.m-planche .zoomw{display:none}
 @media (max-width:700px){header,#fams,#wall,#filters,#simbar{padding-left:14px;padding-right:14px}}
 </style>
 </head>
@@ -254,6 +266,7 @@ body.m-planche #q,body.m-planche #count,body.m-planche #sort,body.m-planche #fbt
   <input id="q" type="search" placeholder="Rechercher un style, une ambiance, un mot…" title="Chercher : titre, style, ambiance, procédé, tableau, texte dans l'image">
   <span class="count" id="count"></span>
   <select id="sort" title="Trier"><option value="new">Plus récentes</option><option value="old">Plus anciennes</option><option value="color">Par couleur</option><option value="title">Par titre</option><option value="board">Par tableau</option></select>
+  <label class="zoomw" title="Taille des images : pincer, ou ⌘ + molette">▦<input type="range" id="zoom" min="0" max="5" step="1"></label>
   <button id="fbtn" class="chip">Filtres</button>
 </header>
 <section id="filters"></section>
@@ -295,7 +308,7 @@ const EN_EXACT = {
   "Typographie": "Typography", "Données": "Data", "Noir et blanc": "Black and white", "Noir": "Black", "Blanc & crème": "White & cream",
   "Gris": "Grey", "Brun": "Brown", "Rouge": "Red", "Jaune": "Yellow", "Vert": "Green", "Bleu": "Blue", "Rose": "Pink", "Chaud": "Warm",
   "Froid": "Cool", "Neutre": "Neutral", "Ouvre la galerie par": "Open the gallery at", "pour créer un moodboard.": "to create a moodboard.",
-  "dans": "in", "un moodboard de ce nom existe déjà : choisis « Ajouter à » ou un autre nom": "a moodboard with this name already exists: use Add to, or pick another name", "Trier": "Sort", "Chercher : titre, style, ambiance, tableau": "Search: title, style, mood, board",
+  "dans": "in", "un moodboard de ce nom existe déjà : choisis « Ajouter à » ou un autre nom": "a moodboard with this name already exists: use Add to, or pick another name", "Trier": "Sort", "Taille des images : pincer, ou ⌘ + molette": "Picture size: pinch, or ⌘ + scroll", "Chercher : titre, style, ambiance, tableau": "Search: title, style, mood, board",
   "nom du moodboard": "moodboard name", "Supprimer (corbeille du vault)": "Delete (vault trash)",
   "Pas encore classées par le modèle : elles rejoignent une famille au prochain passage.": "Not classified by the model yet: they join a family after the next pass.",
   "Glisser pour se déplacer, molette pour zoomer, clic : la fiche, Maj + clic : ajouter au moodboard.": "Drag to move, scroll to zoom, click: the note, Shift + click: add to the moodboard.",
@@ -642,11 +655,53 @@ function moreRow(nav) {
 }
 
 let shown = [], drawn = 0;
-const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: "1200px" });
+const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: "1600px" });
+/* Colonnes du mur, par crans comme Photos : 14 colonnes (vue d'ensemble) à 2 (grandes images). */
+const STEPS = [14, 9, 6, 4, 3, 2];
+let zoomK = +(localStorage.getItem("inspi-mur-taille") ?? -1);
+if (!(zoomK >= 0 && zoomK < STEPS.length)) zoomK = STEPS.findIndex(n => n <= Math.max(2, Math.round((innerWidth - 56) / 340)));
+let cols = [], heights = [], placedCards = [];
+const ratio = it => { const [w, h] = it.wh || [4, 3]; return Math.min(4, Math.max(.2, (h || 3) / (w || 4))); };
+function wallCols() { return STEPS[zoomK]; }
+function setupCols() {  // vide le mur et prépare N colonnes
+  const w = $("wall"), n = wallCols();
+  w.classList.add("mason");
+  w.style.setProperty("--mg", n >= 9 ? "4px" : "8px");
+  const row = document.createElement("div"); row.className = "mrow";
+  cols = []; heights = [];
+  for (let k = 0; k < n; k++) { const c = document.createElement("div"); c.className = "mcol"; row.appendChild(c); cols.push(c); heights.push(0); }
+  w.appendChild(row);
+  const cw = (w.clientWidth - 56) / n;
+  w.classList.toggle("tiny", cw < 150);
+}
+function place(c, it) {  // dans la colonne la plus courte : l'ordre se lit de gauche à droite
+  let k = 0; for (let j = 1; j < heights.length; j++) if (heights[j] < heights[k] - .01) k = j;
+  cols[k].appendChild(c); heights[k] += ratio(it) + .05;
+}
+function relayout(anchor) {  // nouveau nombre de colonnes, mêmes cartes ; l'image visée reste sous la souris
+  if (mode !== "wall" || dupMode) return;
+  const keep = placedCards.slice(), w = $("wall"), s = w.querySelector(".sentinel");
+  w.innerHTML = ""; setupCols();
+  keep.forEach(({ c, it }) => place(c, it));
+  if (s) w.appendChild(s);
+  if (anchor) { const r = anchor.el.getBoundingClientRect(); scrollBy(0, r.top + anchor.f * r.height - anchor.y); }
+}
+function setZoom(k, ev) {
+  k = Math.max(0, Math.min(STEPS.length - 1, k));
+  if (k === zoomK) return;
+  let anchor = null;
+  const x = ev ? ev.clientX : innerWidth / 2, y = ev ? ev.clientY : innerHeight / 2;
+  const el = document.elementFromPoint(x, y)?.closest("#wall .card") || [...document.querySelectorAll("#wall .card")].find(c => c.getBoundingClientRect().bottom > y);
+  if (el) { const r = el.getBoundingClientRect(); anchor = { el, y, f: Math.min(1, Math.max(0, (y - r.top) / (r.height || 1))) }; }
+  zoomK = k; $("zoom").value = k; localStorage.setItem("inspi-mur-taille", k);
+  relayout(anchor);
+  if (drawn < shown.length && document.body.scrollHeight - scrollY < innerHeight * 2) more();
+}
 function card(it) {
   const c = document.createElement("div"); c.className = "card"; c.dataset.i = it.i;
   c.innerHTML = `<button class="sim">Plus comme ça</button><button class="del" title="Supprimer (corbeille du vault)">×</button><button class="save"></button><img loading="lazy" src="${esc(it.img)}" alt=""><span></span>`;
   c.querySelector("span").textContent = it.t;
+  if (it.wh && it.wh[0] && it.wh[1]) c.querySelector("img").style.aspectRatio = it.wh[0] + " / " + it.wh[1];
   c.querySelector(".sim").onclick = e => { e.stopPropagation(); showSimilar([it.i], "px"); };
   c.querySelector(".del").onclick = e => { e.stopPropagation(); del([it]).catch(err => toast("Échec : " + err.message, false)); };
   const sv = c.querySelector(".save"); paintSave(sv, it);
@@ -677,8 +732,10 @@ function dupWall() {
   });
 }
 function wall() {
-  const w = $("wall"); w.innerHTML = ""; drawn = 0;
+  const w = $("wall"); w.innerHTML = ""; drawn = 0; placedCards = [];
+  w.classList.remove("mason", "tiny");
   if (dupMode) { $("simbar").classList.remove("on"); return dupWall(); }
+  setupCols();
   if (simTo) {
     shown = simList.filter(it => facetOk(it)).slice(0, 80);
     $("simbar").classList.add("on");
@@ -687,18 +744,37 @@ function wall() {
   more();
 }
 function more() {
-  const w = $("wall"), frag = document.createDocumentFragment();
-  shown.slice(drawn, drawn + 120).forEach(it => {
-    frag.appendChild(card(it));
-  });
-  drawn = Math.min(drawn + 120, shown.length);
-  const old = w.querySelector(".sentinel"); if (old) old.remove();
-  w.appendChild(frag);
+  const w = $("wall"), n = Math.max(120, wallCols() * 16);  // assez pour remplir l'écran au cran le plus petit
+  if (!w.classList.contains("mason")) return;
+  shown.slice(drawn, drawn + n).forEach(it => { const c = card(it); place(c, it); placedCards.push({ c, it }); });
+  drawn = Math.min(drawn + n, shown.length);
+  const old = w.querySelector(".sentinel"); if (old) { io.unobserve(old); old.remove(); }
   if (drawn < shown.length) { const s = document.createElement("div"); s.className = "sentinel"; s.style.height = "1px"; w.appendChild(s); io.observe(s); }
 }
 
 function slug(t) { return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80); }
 $("sort").onchange = e => { sortBy = e.target.value; render(); };
+$("zoom").value = zoomK;
+$("zoom").oninput = e => setZoom(+e.target.value);
+let pinch = 0;
+addEventListener("wheel", e => {
+  if (mode !== "wall" || !(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault();  // sinon le navigateur zoome toute la page
+  pinch += e.deltaY;
+  if (Math.abs(pinch) < 40) return;
+  setZoom(zoomK + (pinch > 0 ? -1 : 1), e); pinch = 0;
+}, { passive: false });
+let wallHov = null;
+$("wall").addEventListener("pointerover", e => { const c = e.target.closest(".card"); wallHov = c ? byI.get(+c.dataset.i) : null; });
+$("wall").addEventListener("pointerleave", () => { wallHov = null; });
+document.addEventListener("keydown", e => {
+  if (e.key !== " " || mode !== "wall" || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (lb.classList.contains("open")) { e.preventDefault(); closeLightbox(); return; }
+  if (!wallHov) return;
+  e.preventDefault(); openLightbox(wallHov.full || wallHov.img, wallHov.t);
+});
+let rsz = 0;
+addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => relayout(null), 150); });
 $("undo").onclick = async () => {
   if (!lastBatch) return;
   const r = await fetch("/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batch: lastBatch.batch }) });

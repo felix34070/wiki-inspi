@@ -9,16 +9,17 @@
   host.id = "planche";
   host.innerHTML = `
     <div class="pbar"><button class="chip" id="pBack" hidden>← Tous les tas</button><div class="pchips"></div>
-      <label class="psp">Espace <input type="range" min="4" max="40" step="2"></label></div>
+      <label class="psp">Espace <input type="range" min="4" max="40" step="2"></label>
+      <button class="chip ptbtn" title="Images du projet dans aucune section">À ranger <i></i></button></div>
     <div class="pstage"><div class="pworld"><div class="pph"></div></div></div>
-    <aside class="ptray"><header><b>À ranger</b><i></i><button title="Replier">›</button></header>
+    <aside class="ptray"><header><b>À ranger</b><i></i><button title="Fermer">×</button></header>
       <p>Images du projet dans aucune section. Glisse-les sur la planche.</p><div class="plist"></div></aside>
     <div class="pempty">Choisis un projet en haut : ses sections s'affichent en tas.</div>
     <div class="ptoast"><span></span><button>Annuler</button></div>
     <div class="phint">Clic sur un nom : gros plan · double-clic : renommer · Espace : aperçu · ⌘Z : annuler</div>`;
   document.body.appendChild(host);
   const q = s => host.querySelector(s);
-  const stage = q(".pstage"), world = q(".pworld"), ph = q(".pph"), tray = q(".ptray"), chipsEl = q(".pchips"), gapIn = q(".psp input");
+  const stage = q(".pstage"), world = q(".pworld"), ph = q(".pph"), tray = q(".ptray"), tbtn = q(".ptbtn"), chipsEl = q(".pchips"), gapIn = q(".psp input");
 
   let PLALL = null, P = null, shownProj = undefined, G = 12, FOCUS = null, target = null, chipT = null, G0 = null, hov = null;
   const undoStack = [];
@@ -113,7 +114,7 @@
     return [a, b, c, d];
   }
   function area() {
-    const r = stage.getBoundingClientRect(), right = tray.classList.contains("closed") || !P.tray.length ? 70 : 250;
+    const r = stage.getBoundingClientRect(), right = tray.classList.contains("open") ? 250 : 28;
     return { left: 28, top: 60, aw: r.width - 28 - right, ah: r.height - 60 - 56 };
   }
   function viewFor([a, b, c, d], max) {
@@ -208,9 +209,16 @@
     for (const [k, e] of pileEls) if (!pseen.has(k)) { e.remove(); pileEls.delete(k); }
     renderTray(); renderChips();
   }
+  let trayShown = null;
   function renderTray() {
-    q(".ptray i").textContent = P.tray.length;
-    tray.style.display = P.tray.length || G0 ? "" : "none";
+    const n = P.tray.length, dragPile = !!(G0 && G0.drag && G0.from === "pile");
+    q(".ptray i").textContent = n; tbtn.querySelector("i").textContent = n;
+    tbtn.style.display = n || dragPile ? "" : "none";  // pendant un glisser, il reçoit l'image
+    tbtn.classList.toggle("on", tray.classList.contains("open"));
+    if (!n && !dragPile) tray.classList.remove("open");
+    const sig = P.tray.map(x => x.k).join(",");
+    if (sig === trayShown) return;
+    trayShown = sig;
     const list = q(".plist"); list.innerHTML = "";
     for (const x of P.tray) {
       const d = document.createElement("div");
@@ -292,7 +300,8 @@
     }
     return best;
   }
-  const overTray = (x, y) => { const r = tray.getBoundingClientRect(); return tray.style.display !== "none" && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const inRect = (el, x, y) => { const r = el.getBoundingClientRect(); return r.width > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+  const overTray = (x, y) => (tbtn.style.display !== "none" && inRect(tbtn, x, y)) || (tray.classList.contains("open") && inRect(tray, x, y));
   function removePh() { for (const p of P.piles) p.items = p.items.filter(x => x.k !== "ph"); }
   function placePh(p, wx, wy, it) {
     const L = p._L, cu = p.items.findIndex(x => x.k === "ph");
@@ -344,7 +353,7 @@
   function moveDrag(e) {
     G0.g.style.transform = `translate(${e.clientX - G0.ox}px,${e.clientY - G0.oy}px) rotate(-1.5deg)`;
     const inTray = overTray(e.clientX, e.clientY);
-    tray.classList.toggle("target", inTray);
+    tray.classList.toggle("target", inTray); tbtn.classList.toggle("pdrop", inTray);
     const ce = document.elementFromPoint(e.clientX, e.clientY)?.closest(".pchips .chip");
     chipT = ce ? P.piles.find(p => p.name === ce.dataset.name) : null;
     const w = toWorld(e.clientX, e.clientY);
@@ -356,7 +365,7 @@
   }
   function endDrag(e) {
     const x = G0.x, it = x.it, from = G0.origin, w = toWorld(e.clientX, e.clientY);
-    G0.g.remove(); tray.classList.remove("target");
+    G0.g.remove(); tray.classList.remove("target"); tbtn.classList.remove("pdrop");
     let to, isNew = false;
     if (overTray(e.clientX, e.clientY)) { removePh(); to = null; }
     else if (chipT) { removePh(); to = chipT.name; if (!inT(it, to)) chipT.items.push({ k: to + "|" + it.i, it }); }
@@ -473,7 +482,9 @@
     else if (e.key === "Escape" && !document.getElementById("side").classList.contains("open")) unfocus();
   });
   q("#pBack").onclick = unfocus;
-  q(".ptray header button").onclick = () => { tray.classList.toggle("closed"); q(".ptray header button").textContent = tray.classList.contains("closed") ? "‹" : "›"; };
+  const setTray = open => { tray.classList.toggle("open", open); tbtn.classList.toggle("on", open); };
+  tbtn.onclick = () => setTray(!tray.classList.contains("open"));
+  q(".ptray header button").onclick = () => setTray(false);
   gapIn.addEventListener("input", () => { G = +gapIn.value; reflow(); render(); fit(); });
   gapIn.addEventListener("change", savePL);
   addEventListener("resize", () => { if (mode !== "planche" || !P) return; if (FOCUS) { const p = P.piles.find(x => x.name === FOCUS); FOCUS = null; focusPile(p); } else fit(); });
@@ -485,6 +496,7 @@
     const empty = proj === null || !sectionsOf(proj).length && !items.some(it => inProj(it, proj));
     q(".pempty").style.display = empty ? "" : "none";
     [stage, tray, q(".pbar")].forEach(el => el.style.visibility = empty ? "hidden" : "");
+    if (shownProj !== proj) { setTray(false); trayShown = null; }
     if (empty) { P = null; imgEls.forEach(e => e.remove()); imgEls.clear(); pileEls.forEach(e => e.remove()); pileEls.clear(); shownProj = proj; return; }
     if (G0) return;
     const fresh = shownProj !== proj;
